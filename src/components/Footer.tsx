@@ -29,6 +29,14 @@ const Footer = () => {
               www.escutaris.com.br
             </a>
             <a
+              href="https://www.escutaris.com.br/diagnostico-dos-fatores-psicossociais-e-saude-mental-no-trabalho"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-white transition-colors"
+            >
+              Avaliação de riscos psicossociais para empresas
+            </a>
+            <a
               href="mailto:escutaris@zohomail.com"
               className="hover:text-white transition-colors"
             >
