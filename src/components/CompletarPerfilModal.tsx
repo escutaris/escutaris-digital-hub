@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/lib/useAuth';
 import { useToast } from '@/hooks/use-toast';
@@ -7,28 +7,30 @@ import { lerDownloadPendente } from '@/lib/downloadPendente';
 import { EVENTO_ENTREGUE } from './RetomarDownload';
 
 /**
- * Perguntado UMA vez, depois que a pessoa já entrou — nunca antes.
+ * Pede o WhatsApp depois que a pessoa já entrou e já recebeu o material.
  *
- * O login por Google e por link no e-mail entrega o e-mail, mas não diz de onde
- * a pessoa fala. Organização e área de atuação são o que transforma uma lista de
- * e-mails numa lista que dá para abordar por segmento.
- *
- * Quem fecha sem responder não é perguntado de novo por 7 dias naquele aparelho.
+ * O login por Google e por link no e-mail já entrega o e-mail. Aqui se pede só o
+ * WhatsApp. Desde 08/11/2026 a janela NÃO tem saída: sem X, sem "Responder
+ * depois", sem fechar clicando fora. A única forma de sair é salvar um número
+ * válido. Empresa e área deixaram de ser perguntadas no mesmo dia; as colunas
+ * continuam no banco com o que já foi respondido.
  */
 
-const ADIAR_KEY = 'escutaris:perfil-adiado-ate';
-const ADIAR_DIAS = 7;
+// WhatsApp brasileiro com DDD: 10 dígitos (fixo) ou 11 (celular).
+const soDigitos = (v: string) => v.replace(/\D/g, '').slice(0, 11);
 
-const AREAS = [
-  'Recursos Humanos',
-  'Segurança do Trabalho / SST',
-  'Saúde ocupacional',
-  'Gestão / Liderança',
-  'Jurídico',
-  'Consultoria',
-  'Estudante',
-  'Outra',
-];
+const formatarTelefone = (v: string) => {
+  const d = soDigitos(v);
+  if (d.length <= 2) return d.length ? `(${d}` : '';
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+};
+
+const telefoneValido = (v: string) => {
+  const n = soDigitos(v).length;
+  return n === 10 || n === 11;
+};
 
 const CompletarPerfilModal = () => {
   const { user, loading: authLoading } = useAuth();
@@ -36,9 +38,8 @@ const CompletarPerfilModal = () => {
 
   const [open, setOpen] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  const [nome, setNome] = useState('');
-  const [organizacao, setOrganizacao] = useState('');
-  const [area, setArea] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
+  const [tentouSalvar, setTentouSalvar] = useState(false);
 
   // Quem entrou para buscar um material recebe o material primeiro. Perguntar
   // antes disso é cobrar pedágio na porta, exatamente o que queremos evitar.
@@ -54,23 +55,18 @@ const CompletarPerfilModal = () => {
   useEffect(() => {
     if (authLoading || !user || materialNaFrente) return;
 
-    const adiadoAte = Number(localStorage.getItem(ADIAR_KEY) ?? 0);
-    if (Date.now() < adiadoAte) return;
-
     let cancelado = false;
 
     (async () => {
       const { data, error } = await supabase
         .from('profiles')
-        .select('name, organizacao, area')
+        .select('whatsapp')
         .eq('id', user.id)
         .maybeSingle();
 
       if (cancelado || error || !data) return;
-      if (data.organizacao) return; // já respondeu
+      if (data.whatsapp) return; // já respondeu
 
-      setNome(data.name || (user.user_metadata?.full_name as string) || '');
-      setArea(data.area || '');
       setOpen(true);
     })();
 
@@ -79,23 +75,17 @@ const CompletarPerfilModal = () => {
     };
   }, [user, authLoading, materialNaFrente]);
 
-  const adiar = () => {
-    localStorage.setItem(ADIAR_KEY, String(Date.now() + ADIAR_DIAS * 24 * 60 * 60 * 1000));
-    setOpen(false);
-  };
-
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
 
+    setTentouSalvar(true);
+    if (!telefoneValido(whatsapp)) return;
+
     setSalvando(true);
     const { error } = await supabase
       .from('profiles')
-      .update({
-        name: nome.trim() || null,
-        organizacao: organizacao.trim() || null,
-        area: area || null,
-      })
+      .update({ whatsapp: soDigitos(whatsapp) })
       .eq('id', user.id);
     setSalvando(false);
 
@@ -108,86 +98,58 @@ const CompletarPerfilModal = () => {
       return;
     }
 
-    toast({ title: 'Obrigada! Perfil completo.' });
+    toast({ title: 'Pronto, seu WhatsApp foi salvo.' });
     setOpen(false);
   };
 
   if (!open) return null;
 
+  const invalido = tentouSalvar && !telefoneValido(whatsapp);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ background: 'rgba(34, 45, 25, 0.7)' }}
-      onClick={adiar}
     >
-      <div
-        className="bg-escutaris-offwhite w-full max-w-md rounded-sm shadow-2xl relative animate-fade-in"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          onClick={adiar}
-          className="absolute top-4 right-4 text-escutaris-verde/40 hover:text-escutaris-verde transition-colors"
-          aria-label="Responder depois"
-        >
-          <X size={18} />
-        </button>
-
+      <div className="bg-escutaris-offwhite w-full max-w-md rounded-sm shadow-2xl relative animate-fade-in">
         <form onSubmit={salvar} className="p-8">
           <p className="font-poppins text-xs tracking-widest uppercase text-escutaris-terracota mb-3">
             Falta pouco
           </p>
           <h2 className="font-cormorant text-3xl font-semibold text-escutaris-verde leading-tight mb-2">
-            De onde você fala?
+            Qual é o seu WhatsApp?
           </h2>
           <p className="font-poppins text-sm text-muted-foreground mb-6 leading-relaxed">
-            Duas respostas rápidas para eu enviar material que faz sentido para o seu dia.
+            É por lá que chegam os materiais novos da Comunidade.
           </p>
 
-          <div className="space-y-4 mb-6">
-            <div>
-              <label className="font-poppins text-sm text-foreground/80 block mb-1.5" htmlFor="perfil-nome">
-                Nome
-              </label>
-              <input
-                id="perfil-nome"
-                value={nome}
-                onChange={(e) => setNome(e.target.value)}
-                placeholder="Como podemos te chamar?"
-                className="w-full font-poppins text-sm border border-escutaris-verde/20 rounded-sm px-3 py-2.5 bg-white focus:outline-none focus:border-escutaris-terracota transition-colors"
-              />
-            </div>
-
-            <div>
-              <label className="font-poppins text-sm text-foreground/80 block mb-1.5" htmlFor="perfil-org">
-                Onde você trabalha
-              </label>
-              <input
-                id="perfil-org"
-                value={organizacao}
-                onChange={(e) => setOrganizacao(e.target.value)}
-                placeholder="Nome da empresa ou instituição"
-                className="w-full font-poppins text-sm border border-escutaris-verde/20 rounded-sm px-3 py-2.5 bg-white focus:outline-none focus:border-escutaris-terracota transition-colors"
-              />
-            </div>
-
-            <div>
-              <label className="font-poppins text-sm text-foreground/80 block mb-1.5" htmlFor="perfil-area">
-                Sua área
-              </label>
-              <select
-                id="perfil-area"
-                value={area}
-                onChange={(e) => setArea(e.target.value)}
-                className="w-full font-poppins text-sm border border-escutaris-verde/20 rounded-sm px-3 py-2.5 bg-white focus:outline-none focus:border-escutaris-terracota transition-colors"
-              >
-                <option value="">Selecione</option>
-                {AREAS.map((a) => (
-                  <option key={a} value={a}>
-                    {a}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="mb-6">
+            <label className="font-poppins text-sm text-foreground/80 block mb-1.5" htmlFor="perfil-whatsapp">
+              WhatsApp
+            </label>
+            <input
+              id="perfil-whatsapp"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel-national"
+              autoFocus
+              value={whatsapp}
+              onChange={(e) => setWhatsapp(formatarTelefone(e.target.value))}
+              placeholder="(71) 98765-4321"
+              aria-invalid={invalido}
+              className={`w-full font-poppins text-sm border rounded-sm px-3 py-2.5 bg-white focus:outline-none focus:border-escutaris-terracota transition-colors ${
+                invalido ? 'border-red-500' : 'border-escutaris-verde/20'
+              }`}
+            />
+            {invalido ? (
+              <p className="font-poppins text-xs text-red-600 mt-1.5">
+                Digite o número com DDD, só os números.
+              </p>
+            ) : (
+              <p className="font-poppins text-xs text-muted-foreground mt-1.5 leading-relaxed">
+                A Escutaris usa seu número só para enviar conteúdos e novidades. Para sair da lista, basta pedir.
+              </p>
+            )}
           </div>
 
           <button
@@ -197,14 +159,6 @@ const CompletarPerfilModal = () => {
           >
             {salvando && <Loader2 className="h-4 w-4 animate-spin" />}
             Salvar
-          </button>
-
-          <button
-            type="button"
-            onClick={adiar}
-            className="w-full mt-3 font-poppins text-xs text-muted-foreground/80 hover:text-escutaris-terracota hover:underline transition-colors"
-          >
-            Responder depois
           </button>
         </form>
       </div>
