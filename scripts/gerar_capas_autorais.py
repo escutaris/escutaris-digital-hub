@@ -55,6 +55,9 @@ MATERIAIS = [
     ("guia-outubro-rosa-alem-do-laco.pdf",               "outubro_rosa",        "material",   "GUIA",       "Outubro Rosa além do laço"),
     ("guia-campo-tecnico-seguranca-trabalho.pdf",         "guia_tecnico_sst",    "ferramenta", "GUIA DE CAMPO", "Técnico de segurança do trabalho"),
     ("guia-campo-mineradores-de-carvao.pdf",             "guia_mineradores",    "ferramenta", "GUIA DE CAMPO", "Mineradores de carvão"),
+    ("guia-campo-financeiro.pdf",                        "guia_financeiro",     "ferramenta", "GUIA DE CAMPO", "Profissionais da área financeira"),
+    ("guia-campo-construcao-civil.pdf",                  "guia_construcao",     "ferramenta", "GUIA DE CAMPO", "Trabalhadores da construção civil"),
+    ("guia-campo-higienizacao.pdf",                      "guia_higienizacao",   "ferramenta", "GUIA DE CAMPO", "Profissionais de higienização"),
 ]
 
 
