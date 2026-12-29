@@ -53,6 +53,8 @@ MATERIAIS = [
     ("guia-empregados-pilar-controle.pdf",               "guia_equipes_controle","material",  "GUIA",       "Autonomia no trabalho: equipes"),
     ("guia-brain-capital-metodo-cuidar.pdf",             "brain_capital_cuidar","material",   "EBOOK",      "Brain Capital: Método CUIDAR"),
     ("guia-outubro-rosa-alem-do-laco.pdf",               "outubro_rosa",        "material",   "GUIA",       "Outubro Rosa além do laço"),
+    ("guia-campo-tecnico-seguranca-trabalho.pdf",         "guia_tecnico_sst",    "ferramenta", "GUIA DE CAMPO", "Técnico de segurança do trabalho"),
+    ("guia-campo-mineradores-de-carvao.pdf",             "guia_mineradores",    "ferramenta", "GUIA DE CAMPO", "Mineradores de carvão"),
 ]
 
 
